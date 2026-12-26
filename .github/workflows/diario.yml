@@ -1,0 +1,30 @@
+# Todas las madrugadas: pronóstico del clima y lugares aprobados. Gratis en depósitos públicos.
+name: Datos de cada dia
+on:
+  schedule:
+    - cron: "37 8 * * *"   # 4:37 de la mañana en Bolivia
+    - cron: "11 10 * * *"  # 6:11, por si la primera falló
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Clima
+        run: node tareas/clima.mjs
+      - name: Lugares aprobados
+        if: always()
+        run: node tareas/lugares.mjs
+      - name: Guardar
+        if: always()
+        run: |
+          git config user.name "datos-diarios"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in clima.json lugares_gente.json; do if [ -f "$f" ]; then git add "$f"; fi; done
+          git diff --cached --quiet || (git commit -m "Datos del dia" && git push)
